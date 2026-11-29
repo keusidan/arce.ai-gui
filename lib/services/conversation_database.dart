@@ -149,6 +149,13 @@ class ConversationDatabase {
   /// Replaces the title of conversation [id].
   Future<void> rename(String id, String title) async => store.rename(id, title);
 
+  /// The model conversation [id] answers with, in the `provider|model` form; null when it follows
+  /// the app's active model (or the conversation is gone).
+  String? modelRefOf(String id) => _db.conversation(id)?.modelRef;
+
+  /// Sets the model conversation [id] answers with, or null to follow the app's active model.
+  Future<void> setModel(String id, String? ref) async => _db.setModelRef(id, ref);
+
   /// Message text across every conversation.
   List<SearchHit> search(String query, {int limit = 50}) => store.search(query, limit: limit);
 

@@ -144,7 +144,8 @@ class AppController extends ChangeNotifier {
       toolRuntime: _SessionToolRuntime(_toolRuntime, _delegate, stop, _lease, meter, DelegateSession(() => session.chat.userInputs)),
       settings: () => settings.value.toGeneration(
         models.loadedParamsB,
-        cloud: engine.isCloud,
+        // the conversation's own model, not the app's active one, picks the sampling settings
+        cloud: (session.chat.engine as SessionEngine).isCloud,
       ),
       store: (snapshot, {required generating}) => _persist(session, snapshot, generating),
       extraTools: _mcpDefinitions,
@@ -155,7 +156,7 @@ class AppController extends ChangeNotifier {
       rememberTool: _rememberTool,
       confirmAfterExternal: () => settings.value.shellConfirmAfterExternal,
       conversationKey: () => session.cacheKey,
-      contextTokens: _contextTokens,
+      contextTokens: () => _contextTokensFor(session),
     )..setThinking(settings.value.thinking);
     session.chat.addListener(_syncForeground);
     session.chat.addListener(() => _notifyAbout(session));
@@ -268,7 +269,12 @@ class AppController extends ChangeNotifier {
 
   /// Whether the model that answers takes images, so attached pictures are read as pictures.
   /// The device model never does: it reads text only.
-  bool get acceptsImages => engine.cloudProvider?.capabilities.vision ?? false;
+  bool get acceptsImages {
+    final override = (_current.chat.engine as SessionEngine).overrideEngine;
+    if (override is CloudEngine) return override.provider.capabilities.vision;
+    if (override != null) return false;
+    return engine.cloudProvider?.capabilities.vision ?? false;
+  }
 
   AppPage page = AppPage.chat;
 
@@ -634,6 +640,16 @@ class AppController extends ChangeNotifier {
   /// app found it out), the loaded device model's own. Null when it is not known.
   int? _contextTokens() => engine.isCloud ? providers.activeModel?.contextTokens : models.loadedWith?.contextLength;
 
+  int? _contextTokensFor(_Session session) {
+    final ref = session.modelRef;
+    if (ref == null) return _contextTokens();
+    final parsed = CodingSettings.parseRef(ref);
+    if (parsed == null) return _contextTokens();
+    final (providerId, modelId) = parsed;
+    if (providerId == CodingSettings.localProvider) return models.loadedWith?.contextLength;
+    return providers.byId(providerId)?.resolveModel(modelId)?.contextTokens;
+  }
+
   /// The tools of every MCP server, added to the ones the agent already has.
   Future<List<ToolDefinition>> _mcpDefinitions() => _mcpTools.definitions();
 
@@ -908,7 +924,10 @@ class AppController extends ChangeNotifier {
     providers.requestTimeout = Duration(seconds: settings.value.providerTimeoutSeconds.clamp(10, 1800));
     providers.flexTimeout = Duration(seconds: settings.value.flexTimeoutSeconds.clamp(60, 3600));
     final provider = providers.buildActive();
-    if (provider != null) cloud.provider = provider;
+    // Always overwrite: buildActive() is null while the chosen provider is incomplete (or the device
+    // model is in use), and leaving the old instance here made the next reply use the model that was
+    // replaced.
+    cloud.provider = provider ?? const _NoProvider();
     engine.target = provider;
     _applyEngineSettings();
     notifyListeners();
@@ -922,6 +941,16 @@ class AppController extends ChangeNotifier {
     cloud.onFallback = _announceFallback;
     cloud.tokenPrecheck = s.tokenPrecheck;
     cloud.overheadRatio = s.tokenOverheadPercent / 100;
+    for (final session in _sessions) {
+      final override = (session.chat.engine as SessionEngine).overrideEngine;
+      if (override is CloudEngine) {
+        override
+          ..fallbackFor = cloud.fallbackFor
+          ..onFallback = _announceFallback
+          ..tokenPrecheck = s.tokenPrecheck
+          ..overheadRatio = s.tokenOverheadPercent / 100;
+      }
+    }
     preview.maxPages = s.previewMaxPages;
     preview.maxFileBytes = s.showMaxFileMb * 1024 * 1024;
   }
@@ -1349,7 +1378,8 @@ class AppController extends ChangeNotifier {
     session.id = null;
     session.cacheKey = _Session.newCacheKey();
     session.titled = false;
-    session.titleTries = 0;
+    session.modelRef = null;
+    (session.chat.engine as SessionEngine).setOverride(null);
     session.chat.clear();
     chat.show(session.chat);
     goTo(AppPage.chat);
@@ -1385,6 +1415,7 @@ class AppController extends ChangeNotifier {
     session.id = id;
     session.cacheKey = 'arce-$id';
     session.titled = true; // it has its title already
+    _restoreSessionModel(session, id); // the model it was saved with
     chat.show(session.chat);
     goTo(AppPage.chat);
     notifyListeners();
@@ -1423,6 +1454,7 @@ class AppController extends ChangeNotifier {
     session.id = item.id;
     session.cacheKey = 'arce-${item.id}';
     session.titled = true;
+    _restoreSessionModel(session, item.id); // the model it was saved with
     chat.show(session.chat);
     goTo(AppPage.chat);
     notifyListeners();
@@ -1532,6 +1564,89 @@ class AppController extends ChangeNotifier {
     return '新しい会話';
   }
 
+  /// The model the conversation on the screen answers with, in the `provider|model` form; null
+  /// when it follows the app's active model.
+  String? get currentModelRef => _current.modelRef;
+
+  /// Whether the conversation on the screen answers with a cloud model.
+  bool get currentChatUsesCloud => (_current.chat.engine as SessionEngine).isCloud;
+
+  /// Whether the model the conversation on the screen answers with is ready.
+  bool get currentChatModelLoaded => (_current.chat.engine as SessionEngine).isLoaded;
+
+  /// What the screen shows for the model in use: the conversation's own choice, or the app's.
+  String modelLabelFor(String? ref) {
+    if (ref != null) {
+      final parsed = CodingSettings.parseRef(ref);
+      if (parsed != null) {
+        final (providerId, modelId) = parsed;
+        if (providerId == CodingSettings.localProvider) return models.loadedName ?? 'ローカルモデル';
+        final config = providers.byId(providerId);
+        return '${config == null ? providerId : (config.label.isEmpty ? config.id : config.label)} · $modelId';
+      }
+      return ref;
+    }
+    final config = providers.active;
+    if (config != null) return '${config.label.isEmpty ? config.id : config.label} · ${providers.activeModelId}';
+    return providers.isCloud ? 'プロバイダの設定が未完了' : (models.loadedName ?? 'ローカルモデル');
+  }
+
+  /// Chooses the model the conversation on the screen answers with: [ref] in the `provider|model`
+  /// form, or null to follow the app's active model again.
+  Future<void> setChatModel(String? ref) => _setSessionModel(_current, ref);
+
+  /// Chooses the model conversation [session] answers with: [ref] in the `provider|model` form,
+  /// or null to follow the app's active model again. The choice is saved with the conversation
+  /// the next time it is written.
+  Future<void> _setSessionModel(_Session session, String? ref) async {
+    session.modelRef = ref;
+    InferenceEngine? override;
+    if (ref != null) {
+      final parsed = CodingSettings.parseRef(ref);
+      if (parsed != null) {
+        final (providerId, modelId) = parsed;
+        if (providerId == CodingSettings.localProvider) {
+          override = engine.local;
+        } else {
+          final config = providers.byId(providerId);
+          if (config != null && config.isComplete) {
+            final provider = providers.build(config, model: config.resolveModel(modelId) ?? config.defaultModel);
+            final keep = settings.value.recentModelCount;
+            if (keep > 0) unawaited(providers.markUsed(providerId, modelId, keep: keep));
+            final s = settings.value;
+            override = CloudEngine(provider)
+              ..fallbackFor = s.fallbackEnabled ? providers.fallbackPlanFor : null
+              ..onFallback = _announceFallback
+              ..onProviderFailure = _noteProviderFailure
+              ..onProviderSuccess = _noteProviderSuccess
+              ..tokenPrecheck = s.tokenPrecheck
+              ..overheadRatio = s.tokenOverheadPercent / 100;
+          }
+        }
+      }
+    }
+    (session.chat.engine as SessionEngine).setOverride(override);
+    if (session.id != null) {
+      _writer = _writer.then((_) async {
+        await history.setModel(session.id!, ref);
+      });
+    }
+    notifyListeners();
+  }
+
+  /// Restores the model the conversation was saved with onto [session]; it follows the app's
+  /// active model when nothing is saved (or clears any previous override on a reused session).
+  void _restoreSessionModel(_Session session, String id) {
+    final saved = history.modelRefOf(id);
+    if (saved == null) {
+      session.modelRef = null;
+      (session.chat.engine as SessionEngine).setOverride(null);
+      return;
+    }
+    session.modelRef = saved;
+    unawaited(_setSessionModel(session, saved));
+  }
+
   /// The provider that writes titles: the one named in the settings, or the online model in use.
   /// Null for the device model, which does not write titles by itself: the request would take the
   /// place of the conversation in its cache, and the next reply would start from the beginning.
@@ -1548,10 +1663,13 @@ class AppController extends ChangeNotifier {
   }
 
   /// Once a new conversation has its first answer, a model writes its title (the setting
-  /// `autoTitle`). It is tried twice at most; a failure leaves the first question as the title.
+  /// `autoTitle`). It is called exactly once, at the first finished reply: the title is claimed
+  /// before the request goes out, so a reply that finishes while the first call is still running
+  /// (it takes up to 45 seconds) does not start a second one, and a later reply never retries a
+  /// failed call — the first question stays the title then.
   void _maybeTitle(_Session session, String id, ConversationSnapshot snapshot) {
     final s = settings.value;
-    if (session.titled || !s.autoTitle || session.titleTries >= 2) return;
+    if (session.titled || !s.autoTitle) return;
     String? question;
     String? answer;
     for (final m in snapshot.messages) {
@@ -1561,11 +1679,12 @@ class AppController extends ChangeNotifier {
     if (question == null || answer == null) return;
     final provider = _titleProvider();
     if (provider == null) return;
-    session.titleTries++;
+    // Claim the title now, before the request: the call takes up to 45 seconds, and a second
+    // reply finishing in that window must not start a second call for the same conversation.
+    session.titled = true;
     unawaited(() async {
       final title = await TitleMaker.make(provider, question: question!, answer: answer!, maxChars: s.titleMaxChars);
-      if (title == null) return;
-      session.titled = true;
+      if (title == null) return; // the first question stays the title
       try {
         await history.rename(id, title);
         await refreshConversations();
@@ -1578,10 +1697,13 @@ class AppController extends ChangeNotifier {
   void _persist(_Session session, ConversationSnapshot snapshot, bool generating) {
     if (snapshot.messages.isEmpty) return;
     if (generating) _noteModelUsed();
-    final providerId = providers.activeId;
-    final modelId = providers.activeModelId;
+    // the conversation's own model, or the app's active one when it has no choice of its own
+    final parsed = session.modelRef != null ? CodingSettings.parseRef(session.modelRef!) : null;
+    final providerId = parsed?.$1 ?? providers.activeId;
+    final modelId = parsed?.$2 ?? providers.activeModelId;
     _writer = _writer.then((_) async {
       try {
+        final isNew = session.id == null;
         final id = await history.save(
           session.id,
           snapshot,
@@ -1589,12 +1711,16 @@ class AppController extends ChangeNotifier {
           providerId: providerId,
           modelId: modelId,
         );
-        if (session.id == null) {
+        if (isNew) {
           session.id = id;
+          if (session.modelRef != null) {
+            await history.setModel(id, session.modelRef);
+          }
           notifyListeners();
         }
         // the device model has just worked on this conversation: its cache is the one to keep
-        if (!generating && !providers.isCloud && models.isLoaded) _kvOwner = id;
+        final sessionIsCloud = (session.chat.engine as SessionEngine).isCloud;
+        if (!generating && !sessionIsCloud && models.isLoaded) _kvOwner = id;
         await refreshConversations();
         if (!generating) _maybeTitle(session, id, snapshot);
       } catch (e) {
@@ -1668,8 +1794,13 @@ class _Session {
   static String newCacheKey() => 'arce-${List.generate(16, (_) => _random.nextInt(16).toRadixString(16)).join()}';
 
   /// Whether this conversation has its title (written by a model, or one it already had when opened).
+  /// Set the moment the title request is sent, so it is sent at most once per conversation.
   bool titled = false;
-  int titleTries = 0;
+
+  /// The model this conversation answers with, in the `provider|model` form the coding settings
+  /// keep; null follows the app's active model. Saved with the conversation and restored when it
+  /// is opened again.
+  String? modelRef;
 }
 
 /// Stands in until the user adds a provider: a request would reach nobody, so it says so.

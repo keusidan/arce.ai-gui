@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../core/attachments.dart';
@@ -39,6 +40,14 @@ class _ChatPageState extends State<ChatPage> {
   /// A jump to the newest message is waiting for the end of this frame.
   bool _scrollQueued = false;
 
+  /// Whether the view keeps the newest message on screen. On by default and whenever a new
+  /// message arrives; only the user scrolling up turns it off, and scrolling back to the bottom
+  /// turns it on again.
+  bool _followBottom = true;
+
+  /// Whether the user is scrolling the list now (programmatic jumps do not set this).
+  bool _userScrolling = false;
+
   void _syncDraft() {
     final app = _app;
     if (app == null) return;
@@ -55,6 +64,7 @@ class _ChatPageState extends State<ChatPage> {
       _app?.chat.removeListener(_onChat);
       _app = app..chat.addListener(_onChat);
       _lastCount = app.chat.state.messages.length;
+      _followBottom = true;
       // coming back from another page: show the latest messages, not the top of the list
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -76,18 +86,42 @@ class _ChatPageState extends State<ChatPage> {
     final count = _app!.chat.state.messages.length;
     final grew = count != _lastCount;
     _lastCount = count;
-    if (!_scroll.hasClients) return;
-    final nearBottom = _scroll.position.maxScrollExtent - _scroll.offset < 160;
-    if (!grew && !nearBottom) return;
+    if (grew) _followBottom = true;
+    if (!_followBottom || !_scroll.hasClients) return;
     // one jump per frame: a reply sends many pieces, and each of them used to queue its own jump
     if (_scrollQueued) return;
     _scrollQueued = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scrollQueued = false;
-      if (!_scroll.hasClients) return;
-      if (!grew && _scroll.position.maxScrollExtent - _scroll.offset >= 160) return;
+      if (!_followBottom || !_scroll.hasClients) return;
       _scroll.jumpTo(_scroll.position.maxScrollExtent);
     });
+  }
+
+  /// Tracks the user's own scrolling so the view follows the newest message only while the user
+  /// wants it to: scrolling away from the bottom stops following, scrolling back to the bottom
+  /// resumes it. Programmatic jumps never change the flag.
+  bool _onScrollNotification(ScrollNotification n) {
+    if (n is ScrollStartNotification) {
+      if (n.dragDetails != null) _userScrolling = true;
+      return false;
+    }
+    if (n is UserScrollNotification) {
+      if (n.direction != ScrollDirection.idle) {
+        _userScrolling = true;
+      } else if (_userScrolling) {
+        _followBottom = n.metrics.pixels >= n.metrics.maxScrollExtent - 120;
+        _userScrolling = false;
+      }
+      return false;
+    }
+    if (n is ScrollUpdateNotification && (_userScrolling || n.dragDetails != null)) {
+      _followBottom = n.metrics.pixels >= n.metrics.maxScrollExtent - 120;
+    } else if (n is ScrollEndNotification && _userScrolling) {
+      _followBottom = n.metrics.pixels >= n.metrics.maxScrollExtent - 120;
+      _userScrolling = false;
+    }
+    return false;
   }
 
   Future<void> _pickFiles() async {
@@ -165,9 +199,12 @@ class _ChatPageState extends State<ChatPage> {
     final app = ArceScope.of(context);
     return Column(children: [
       Expanded(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([app.chat, app.settings, app.models]),
-          builder: (context, _) => _Messages(app: app, scroll: _scroll, onPrompt: _usePrompt),
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _onScrollNotification,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([app.chat, app.settings, app.models]),
+            builder: (context, _) => _Messages(app: app, scroll: _scroll, onPrompt: _usePrompt),
+          ),
         ),
       ),
       PageColumn(

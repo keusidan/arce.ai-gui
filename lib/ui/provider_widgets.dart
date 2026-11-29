@@ -218,6 +218,38 @@ Future<void> pickAnyModel(BuildContext context, AppController app) async {
   }
 }
 
+/// Chooses the model the conversation on the screen answers with, or "follow the app's model" to
+/// go back to the active one. The choice is saved with the conversation.
+Future<void> pickChatModel(BuildContext context, AppController app) async {
+  final store = app.providers;
+  final selected = app.currentModelRef ?? '';
+  final picked = await showModelPicker(
+    context,
+    title: 'この会話のモデル',
+    selectedKey: selected,
+    note: '選んだモデルはこの会話に保存され、再開したときも使われます。「アプリのモデルに従う」は、使用中のモデルに戻ります',
+    build: (query) => ModelTrees.forPicker(
+      store.providers,
+      query: query,
+      recent: store.recentRefs,
+      rootLeaves: const [
+        TreeLeaf('', 'アプリのモデルに従う'),
+        TreeLeaf('${ProviderList.localId}|', 'ローカルモデル（この端末）'),
+      ],
+      marks: app.modelMarks,
+      keepKey: selected,
+    ),
+  );
+  if (picked == null) return;
+  if (picked == '${ProviderList.localId}|' && !app.models.isLoaded) {
+    await app.setChatModel(picked);
+    app.goTo(AppPage.models);
+    return;
+  }
+  await app.setChatModel(picked.isEmpty ? null : picked);
+  app.showToast(picked.isEmpty ? 'アプリのモデルに従います' : 'この会話のモデルを変えました');
+}
+
 class _ProviderRow extends StatelessWidget {
   const _ProviderRow({
     required this.icon,

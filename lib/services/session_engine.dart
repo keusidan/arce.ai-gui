@@ -37,6 +37,27 @@ class SessionEngine implements InferenceEngine {
   final RoutingEngine _router;
   final ExclusiveLease _lease;
 
+  /// The model this conversation answers with, set by the user; null follows the app's active
+  /// model. The device model and a cloud provider both fit: the device one is the router's own
+  /// local engine, so it takes the lease like any device request.
+  InferenceEngine? _override;
+
+  /// The model this conversation answers with, or null when it follows the app's active model.
+  InferenceEngine? get overrideEngine => _override;
+
+  /// Answers with [engine] from now on, or follows the app's active model when null.
+  void setOverride(InferenceEngine? engine) => _override = engine;
+
+  /// The device model, which only one chat at a time can use: the override that is it, or,
+  /// without an override, whatever the router would answer with.
+  bool get _overrideExclusive => _override != null && identical(_override, _router.local);
+
+  InferenceEngine get _answering => _override ?? _router;
+
+  /// Whether the model answering now is a cloud one: it picks the online vs. device sampling
+  /// settings. The override, when it is not the device model, is a cloud one.
+  bool get isCloud => _override != null ? !identical(_override, _router.local) : _router.isCloud;
+
   bool _cancelled = false;
 
   /// Completes when [cancel] is called, so a reply that is waiting for the model's next word (a model
@@ -47,7 +68,7 @@ class SessionEngine implements InferenceEngine {
   bool _exclusive = false;
 
   @override
-  bool get isLoaded => _router.isLoaded;
+  bool get isLoaded => _answering.isLoaded;
 
   @override
   Future<void> load(LoadParams params) => _router.load(params);
@@ -61,7 +82,7 @@ class SessionEngine implements InferenceEngine {
     _cancelSignal = Completer<void>();
     // the online request is told to drop its connection when the user stops (see GenerateRequest.abort)
     request = request.withAbort(_cancelSignal.future);
-    _exclusive = _router.usesDevice(request);
+    _exclusive = _override != null ? _overrideExclusive : _router.usesDevice(request);
     if (_exclusive && !_lease.acquire(this)) {
       throw EngineException('ローカルモデル（または分担）を、ほかのチャットが使っています。そのチャットの生成が終わってから、もう一度送ってください');
     }
@@ -69,14 +90,14 @@ class SessionEngine implements InferenceEngine {
       var finished = false;
       if (_exclusive) {
         // the device engine ends the stream itself once it has been told to stop
-        await for (final event in _router.generate(request)) {
+        await for (final event in _answering.generate(request)) {
           if (event is Finished) finished = true;
           yield event;
         }
       } else {
         // an online request is dropped here: its engine is shared, and is not told to stop. The wait
         // for the next event ends as soon as the user stops, even when the model is silent.
-        final events = StreamIterator(_router.generate(request));
+        final events = StreamIterator(_answering.generate(request));
         try {
           final signal = _cancelSignal;
           while (await Future.any<bool>([events.moveNext(), signal.future.then((_) => false)])) {

@@ -56,9 +56,7 @@ void main() {
     expect(said, allOf(contains('1 件のプロバイダから、合計 2 件'), contains('Beta')));
     expect(app.providers.byId('alpha')!.knownIds, ['a1', 'a2']);
 
-    // the model name above the chat opens one tree of every provider's models
-    app.goTo(AppPage.chat);
-    await tester.pumpAndSettle();
+    // EnginePill on Settings chooses the app's global model from one tree
     await tester.tap(find.byType(EnginePill).first);
     await tester.pumpAndSettle();
     expect(find.text('モデルを選ぶ'), findsOneWidget);
@@ -69,6 +67,26 @@ void main() {
     await tester.tap(find.text('a2').last);
     await tester.pumpAndSettle();
     expect((app.providers.activeId, app.providers.activeModelId), ('alpha', 'a2'));
+
+    // EnginePill on Chat chooses this conversation's own model without changing the app's global model
+    app.goTo(AppPage.chat);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(EnginePill).first);
+    await tester.pumpAndSettle();
+    expect(find.text('この会話のモデル'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'b1');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('b1').last);
+    await tester.pumpAndSettle();
+    expect(app.currentModelRef, 'beta|b1');
+    expect((app.providers.activeId, app.providers.activeModelId), ('alpha', 'a2'));
+
+    // "アプリのモデルに従う" clears the per-conversation override
+    await tester.tap(find.byType(EnginePill).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('アプリのモデルに従う'));
+    await tester.pumpAndSettle();
+    expect(app.currentModelRef, isNull);
     await tester.pump(const Duration(seconds: 30));
   });
 }

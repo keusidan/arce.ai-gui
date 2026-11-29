@@ -7,7 +7,7 @@ import 'chat_page.dart';
 import 'history_page.dart';
 import 'history_panel.dart';
 import 'models_page.dart';
-import 'provider_widgets.dart' show pickAnyModel;
+import 'provider_widgets.dart' show pickAnyModel, pickChatModel;
 import 'settings_page.dart';
 import 'svg_icons.dart';
 import 'theme.dart';
@@ -148,21 +148,32 @@ class EnginePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.c;
     return ListenableBuilder(
-      listenable: Listenable.merge([app.models, app.providers]),
+      listenable: Listenable.merge([app, app.chat, app.models, app.providers]),
       builder: (context, _) {
-        // an online model answering means the device model is not what the user is waiting for
-        final online = app.providers.active != null;
-        final loaded = online || app.models.isLoaded;
-        final label = online
-            ? app.providers.activeModelId
-            : (app.models.isLoaded ? (app.models.loadedName ?? 'ローカルモデル') : (compact ? 'ローカルモデル未導入' : 'ローカルAI'));
+        final onChat = app.page == AppPage.chat;
+        final chatRef = onChat ? app.currentModelRef : null;
+        final bool loaded;
+        final String label;
+        if (chatRef != null) {
+          loaded = app.currentChatModelLoaded;
+          label = app.modelLabelFor(chatRef);
+        } else {
+          // an online model answering means the device model is not what the user is waiting for
+          final online = app.providers.active != null;
+          loaded = online || app.models.isLoaded;
+          label = online
+              ? app.providers.activeModelId
+              : (app.models.isLoaded ? (app.models.loadedName ?? 'ローカルモデル') : (compact ? 'ローカルモデル未導入' : 'ローカルAI'));
+        }
         return Material(
           color: c.surface2,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11), side: BorderSide(color: c.line)),
           child: InkWell(
             borderRadius: BorderRadius.circular(11),
-            // the model that answers is chosen here, from every provider; without providers there is only the device
-            onTap: () => app.providers.providers.isEmpty ? app.goTo(AppPage.models) : pickAnyModel(context, app),
+            // on the chat page this picks the conversation's own model; elsewhere it picks the app's default
+            onTap: () => app.providers.providers.isEmpty
+                ? app.goTo(AppPage.models)
+                : (onChat ? pickChatModel(context, app) : pickAnyModel(context, app)),
             child: Container(
               height: 34,
               constraints: BoxConstraints(maxWidth: compact ? 156 : 220),

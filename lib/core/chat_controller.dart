@@ -512,6 +512,10 @@ class ChatController extends ChangeNotifier {
   static const _streamUpdateMs = 50;
 
   final InferenceEngine _engine;
+
+  /// The engine this chat answers with (a [SessionEngine] in the app): the app reads it to set
+  /// the conversation's own model, and the screen to show which one is in use.
+  InferenceEngine get engine => _engine;
   final ToolRuntime _toolRuntime;
   final StopSignal _stopSignal;
 

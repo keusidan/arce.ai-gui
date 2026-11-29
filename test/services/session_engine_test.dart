@@ -197,4 +197,37 @@ void main() {
     second.clear();
     expect(heard, greaterThan(now));
   });
+
+  test('setOverride routes a session independently and reverts with null', () async {
+    final globalProvider = HandProvider();
+    final overrideProvider = HandProvider();
+    final local = HandLocal();
+    final router = RoutingEngine(local: local, cloud: CloudEngine(globalProvider))..target = globalProvider;
+    final lease = ExclusiveLease();
+    final session = SessionEngine(router, lease);
+
+    expect(session.isCloud, isTrue);
+    session.setOverride(CloudEngine(overrideProvider));
+    expect(session.isCloud, isTrue);
+    session.generate(request('x')).listen((_) {});
+    await settle();
+    expect(overrideProvider.streams, hasLength(1));
+    expect(globalProvider.streams, isEmpty);
+
+    session.setOverride(local);
+    expect(session.isCloud, isFalse);
+    expect(session.isLoaded, isTrue);
+    session.generate(request('y')).listen((_) {});
+    await settle();
+    expect(local.runs, hasLength(1));
+    expect(lease.isHeld, isTrue);
+
+    local.runs.first.add(const Finished(FinishReason.eog));
+    await local.runs.first.close();
+    await settle();
+    expect(lease.isHeld, isFalse);
+
+    session.setOverride(null);
+    expect(session.isCloud, isTrue);
+  });
 }

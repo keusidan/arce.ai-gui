@@ -1039,8 +1039,15 @@ class _SettingsPageState extends State<SettingsPage> {
               (x, v) => x.copyWith(providerTimeoutSeconds: v), unit: ' 秒'),
           cycle(ArceSvg.cube, 'flex のモデルの応答のタイムアウト', 'service_tier を flex にしたモデル（安くて遅い処理）を待つ時間', s.flexTimeoutSeconds, const [300, 600, 900, 1800, 3600],
               (x, v) => x.copyWith(flexTimeoutSeconds: v), unit: ' 秒'),
-          cycle(ArceSvg.retry, 'ツールの繰り返しで止める回数', '同じ道具を同じ引数で、この回数呼んだら、ループとみなして止めます（引数が違えば数えません）', s.toolRepeatLimit, const [2, 3, 4, 5],
-              (x, v) => x.copyWith(toolRepeatLimit: v)),
+          _whole(
+            icon: ArceSvg.retry,
+            title: 'ツールの繰り返しで止める回数',
+            subtitle: '同じ道具を同じ引数で、この回数呼んだら、ループとみなして止めます（引数が違えば数えません）。2〜10で自由に決められます',
+            value: s.toolRepeatLimit,
+            hint: '2〜10',
+            max: 10,
+            onChanged: (v) => set((x) => x.copyWith(toolRepeatLimit: v.clamp(2, 10))),
+          ),
           SettingRow(
             icon: ArceSvg.file,
             title: '長い会話を要約して、文脈に収める',

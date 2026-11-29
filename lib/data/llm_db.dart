@@ -36,6 +36,7 @@ class ConversationRow {
     required this.agentId,
     required this.providerId,
     required this.modelId,
+    this.modelRef,
     required this.createdAt,
     required this.updatedAt,
     required this.archived,
@@ -49,6 +50,10 @@ class ConversationRow {
   /// `local` or the id of a provider the user added.
   final String providerId;
   final String modelId;
+
+  /// The model the conversation answers with, in the `provider|model` form; null follows the
+  /// app's active model.
+  final String? modelRef;
   final int createdAt;
   final int updatedAt;
   final bool archived;
@@ -258,7 +263,7 @@ class LlmDatabase {
 
   final Database _db;
 
-  static const _schemaVersion = 3;
+  static const _schemaVersion = 4;
 
   int get schemaVersion => _db.userVersion;
 
@@ -340,6 +345,9 @@ class LlmDatabase {
       // version 3: a turn keeps the model's reasoning (a database made before has the table without it)
       final hasReasoning = _db.select('PRAGMA table_info(turns)').any((c) => c['name'] == 'reasoning');
       if (!hasReasoning) _db.execute('ALTER TABLE turns ADD COLUMN reasoning TEXT');
+      // version 4: a conversation keeps the model it answers with; null follows the app's active model
+      final hasModelRef = _db.select('PRAGMA table_info(conversations)').any((c) => c['name'] == 'model_ref');
+      if (!hasModelRef) _db.execute('ALTER TABLE conversations ADD COLUMN model_ref TEXT');
       _db.userVersion = _schemaVersion;
     }
   }
@@ -383,6 +391,13 @@ class LlmDatabase {
   void renameConversation(String id, String title) => _db.execute(
         'UPDATE conversations SET title = ?, updated_at = ? WHERE id = ?',
         [title, _now(), id],
+      );
+
+  /// The model conversation [id] answers with (the `provider|model` form), or null when it
+  /// follows the app's active model. Not [updated_at]: choosing a model does not reorder history.
+  void setModelRef(String id, String? ref) => _db.execute(
+        'UPDATE conversations SET model_ref = ? WHERE id = ?',
+        [ref, id],
       );
 
   void archiveConversation(String id, {bool archived = true}) => _db.execute(
@@ -790,6 +805,7 @@ class LlmDatabase {
         agentId: r['agent_id'] as String,
         providerId: r['provider_id'] as String,
         modelId: r['model_id'] as String,
+        modelRef: r['model_ref'] as String?,
         createdAt: r['created_at'] as int,
         updatedAt: r['updated_at'] as int,
         archived: (r['archived'] as int) != 0,

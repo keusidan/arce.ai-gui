@@ -22,7 +22,7 @@ void main() {
 
   group('データベース', () {
     test('スキーマ版が記録される', () {
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
     });
 
     test('同じパスを開き直してもデータが残る（永続化の確認）', () {
@@ -428,7 +428,7 @@ void main() {
       raw.close();
 
       final db = LlmDatabase.open(path);
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
       expect(db.turnsOf('c').single.text, '前の答え');
       expect(db.turnsOf('c').single.reasoning, isNull);
 
@@ -474,7 +474,7 @@ void main() {
       raw.close();
 
       final db = LlmDatabase.open(path);
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
       expect(db.conversation('old-1')?.title, '前からある会話');
 
       db.saveTurns('old-1', [const NewTurn('user', text: '移行後も使える')]);
@@ -482,6 +482,22 @@ void main() {
 
       db.close();
       dir.deleteSync(recursive: true);
+    });
+
+    test('会話ごとのモデル選択 (model_ref) を保存・クリアでき、updatedAt を変えない', () {
+      final db = LlmDatabase.memory();
+      final id = db.startConversation(title: '会話', agentId: 'general', providerId: 'local', modelId: '');
+      final before = db.conversation(id)!.updatedAt;
+      expect(db.conversation(id)!.modelRef, isNull);
+
+      db.setModelRef(id, 'openai|gpt-4o');
+      final afterSet = db.conversation(id)!;
+      expect(afterSet.modelRef, 'openai|gpt-4o');
+      expect(afterSet.updatedAt, before);
+
+      db.setModelRef(id, null);
+      expect(db.conversation(id)!.modelRef, isNull);
+      db.close();
     });
   });
 
