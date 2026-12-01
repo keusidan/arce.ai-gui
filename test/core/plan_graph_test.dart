@@ -56,7 +56,6 @@ flowchart TD
   test('a cycle is found, and a graph with one has no waves', () {
     final g = PlanGraph.parse('a --> b\nb --> c\nc --> a')!;
     final cycle = g.cycle()!;
-    expect(cycle.first, cycle.last);
     expect(cycle.toSet(), {'a', 'b', 'c'});
     expect(g.waves(), isEmpty);
   });

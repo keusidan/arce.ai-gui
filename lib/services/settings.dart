@@ -105,6 +105,8 @@ class AppSettings {
     this.showMaxChars = 200000,
     this.showMaxFileMb = 20,
     this.autoShowPages = false,
+    this.phoneEnabled = false,
+    this.phoneAdb = 'adb',
     this.errorReportEnabled = true,
     this.errorReportRepo = defaultRepo,
     this.errorReportMinHours = 6,
@@ -357,6 +359,10 @@ class AppSettings {
   final int showMaxChars;
   final int showMaxFileMb;
   final bool autoShowPages;
+
+  /// The tool `phone`, which lets the model operate a phone connected to the PC through adb (off by default).
+  final bool phoneEnabled;
+  final String phoneAdb;
 
   // ---- error reports: an error goes to a GitHub issue, with the user's own token ----
 
@@ -670,6 +676,8 @@ class AppSettings {
     int? showMaxChars,
     int? showMaxFileMb,
     bool? autoShowPages,
+    bool? phoneEnabled,
+    String? phoneAdb,
     bool? errorReportEnabled,
     String? errorReportRepo,
     int? errorReportMinHours,
@@ -819,6 +827,8 @@ class AppSettings {
     showMaxChars: showMaxChars ?? this.showMaxChars,
     showMaxFileMb: showMaxFileMb ?? this.showMaxFileMb,
     autoShowPages: autoShowPages ?? this.autoShowPages,
+    phoneEnabled: phoneEnabled ?? this.phoneEnabled,
+    phoneAdb: phoneAdb ?? this.phoneAdb,
     errorReportEnabled: errorReportEnabled ?? this.errorReportEnabled,
     errorReportRepo: errorReportRepo ?? this.errorReportRepo,
     errorReportMinHours: errorReportMinHours ?? this.errorReportMinHours,
@@ -970,6 +980,8 @@ class AppSettings {
     'showMaxChars': showMaxChars,
     'showMaxFileMb': showMaxFileMb,
     'autoShowPages': autoShowPages,
+    'phoneEnabled': phoneEnabled,
+    'phoneAdb': phoneAdb,
     'errorReportEnabled': errorReportEnabled,
     'errorReportRepo': errorReportRepo,
     'errorReportMinHours': errorReportMinHours,
@@ -1151,6 +1163,8 @@ class AppSettings {
       showMaxChars: whole('showMaxChars', d.showMaxChars).clamp(1000, 2000000),
       showMaxFileMb: whole('showMaxFileMb', d.showMaxFileMb).clamp(1, 500),
       autoShowPages: flag('autoShowPages', d.autoShowPages),
+      phoneEnabled: flag('phoneEnabled', d.phoneEnabled),
+      phoneAdb: text('phoneAdb', d.phoneAdb),
       errorReportEnabled: flag('errorReportEnabled', d.errorReportEnabled),
       errorReportRepo: _movedRepo(text('errorReportRepo', d.errorReportRepo).trim()),
       errorReportMinHours: whole('errorReportMinHours', d.errorReportMinHours).clamp(1, 168),

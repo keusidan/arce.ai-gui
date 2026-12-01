@@ -9,6 +9,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.0.0"
+  arce_ai_base:
+    dependency: "direct main"
+    description:
+      path: dart
+      ref: e072183ac94b2828cff569efb45d0518db5384eb
+      resolved-ref: e072183ac94b2828cff569efb45d0518db5384eb
+      url: "https://github.com/keusidan/arce.ai-base.git"
+    source: git
+    version: "0.1.0"
   archive:
     dependency: "direct main"
     description:

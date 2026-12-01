@@ -42,6 +42,7 @@ import '../mcp/http_request_tool.dart';
 import '../mcp/mcp_tools.dart';
 import 'desktop_shell.dart';
 import '../mcp/show_tool.dart' show ShowSettings;
+import '../mcp/phone_tool.dart' show PhoneSettings;
 import '../core/page_blocks.dart';
 import '../engine/hybrid_engine.dart';
 import '../engine/native_engine.dart';
@@ -560,6 +561,7 @@ class AppController extends ChangeNotifier {
     secrets: _shellSecretValues(),
     secretBook: secretBook(),
     show: ShowSettings(enabled: settings.value.showEnabled, maxChars: settings.value.showMaxChars),
+    phone: PhoneSettings(enabled: settings.value.phoneEnabled, adb: settings.value.phoneAdb),
     workspaceDirectory: workspaceDirectory,
     httpRequest: HttpRequestSettings(
       enabled: settings.value.httpRequestEnabled,
