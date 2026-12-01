@@ -198,6 +198,8 @@ final List<SettingsSearchEntry> settingsIndex = [
   _row(SettingsSection.basic, 'HTML・SVG をチャットの中で表示する高さ', subtitle: 'HTML と SVG のコードブロックに「表示」のボタンを出し、押すと、この高さでチャットの中に表示します。0 ならボタンを出しません', keywords: ['html', 'svg', 'preview', 'プレビュー', '表示', 'webview', 'ブラウザ', 'グラフィカル'], key: 'inlinePreviewHeight'),
   _row(SettingsSection.basic, 'モデルが画面にページを出せるようにする（show）', subtitle: 'HTML・SVG・/workspace のファイル・Linux 環境のプログラムが出すページを、モデルがチャットの中のカードとして出します。ボタンを押すと開きます', keywords: ['show', '画面', 'ページ', 'html', 'ビューア', 'グラフィカル', 'ポート', 'port'], key: 'showEnabled'),
   _row(SettingsSection.basic, 'ページを自動で開く', subtitle: 'ボタンを押さなくても、チャットの中のページを開きます。モデルが書いたページを、そのまま動かすので、オフのままをおすすめします（チャットからは変えられません）', keywords: ['auto', '自動', 'ページ', 'html', 'show', 'webview'], key: 'autoShowPages'),
+  _row(SettingsSection.basic, 'モデルがスマホを操作できるようにする（phone）', subtitle: 'adb でこの PC に接続したスマホ（USB、または Wi-Fi の IP:5555）を、モデルが操作します。タップ・入力・キー・スクリーンショット・スマホ上のシェル', keywords: ['phone', 'スマホ', 'android', 'adb', 'スマホ操作', 'リモート', 'remote', 'タップ', 'スクリーンショット', 'screencap'], key: 'phoneEnabled'),
+  _row(SettingsSection.basic, 'adb プログラム', subtitle: 'phone が動かす adb（PC の PATH 上の名前）', keywords: ['adb', 'android', 'platform-tools', 'プログラム'], key: 'phoneAdb'),
   _row(SettingsSection.basic, 'タイトルをモデルに考えさせる', subtitle: 'オフにすると、最初の質問がそのままタイトルになります', keywords: ['title', 'タイトル', '履歴', '自動'], key: 'autoTitle'),
   _row(SettingsSection.basic, 'タイトルを考えるモデル', subtitle: '未選択なら、使用中のオンラインモデル（安いモデルにすると節約できます）', keywords: ['title', 'タイトル', 'モデル', '節約'], key: 'titleModel'),
   _row(SettingsSection.basic, 'タイトルの最大文字数', subtitle: '長いタイトルは、この長さで切ります', keywords: ['title', 'タイトル', '文字数'], key: 'titleMaxChars'),
