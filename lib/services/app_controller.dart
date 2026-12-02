@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1517,6 +1518,44 @@ class AppController extends ChangeNotifier {
     // a running reply is changing the cache; its end saves it
     if (_anyGenerating) return;
     await kv.save(owner, fingerprint);
+  }
+
+  /// Copies the selected conversations to the clipboard as markdown.
+  Future<void> copyConversationsMarkdown(List<String> ids) async {
+    final parts = <String>[];
+    for (final id in ids) {
+      final snapshot = id == conversationId
+          ? chat.snapshot()
+          : await history.get(id);
+      if (snapshot == null || snapshot.messages.isEmpty) continue;
+      final title = conversations.where((c) => c.id == id).firstOrNull?.title ?? id;
+      parts.add(_snapshotToMarkdown(title, snapshot.messages));
+    }
+    if (parts.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: _joinWithNewlines(parts)));
+  }
+
+  String _joinWithNewlines(List<String> lines) {
+    final buffer = StringBuffer();
+    for (int i = 0; i < lines.length; i++) {
+      if (i > 0) buffer.writeln('---');
+      buffer.write(lines[i]);
+    }
+    return buffer.toString();
+  }
+
+  String _snapshotToMarkdown(String title, List<dynamic> messages) {
+    final buffer = StringBuffer();
+    buffer.writeln('# $title');
+    buffer.writeln();
+    for (final msg in messages) {
+      final role = msg.role == 'user' ? 'User' : 'Assistant';
+      buffer.writeln('## $role');
+      buffer.writeln();
+      buffer.writeln(msg.content);
+      buffer.writeln();
+    }
+    return buffer.toString();
   }
 
   /// Gives the engine the saved cache of [id], so its prompt is not evaluated again.

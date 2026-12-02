@@ -130,7 +130,7 @@ class ArceColors extends ThemeExtension<ArceColors> {
   }
 }
 
-extension ArceTheme on BuildContext {
+extension ArceContext on BuildContext {
   ArceColors get c => Theme.of(this).extension<ArceColors>()!;
 }
 
@@ -193,3 +193,9 @@ TextStyle ts(
       letterSpacing: letterSpacing,
       fontFamily: family,
     );
+
+/// Convenience theme accessors used by tests and simple callers.
+class ArceTheme {
+  static ThemeData get light => buildTheme(Brightness.light);
+  static ThemeData get dark => buildTheme(Brightness.dark);
+}

@@ -520,8 +520,6 @@ class MessageActions extends StatelessWidget {
           _MiniAction(label: 'コピー', svg: ArceSvg.copy, onTap: () => copyToClipboard(context, message.text)),
         if (isLast && !state.isGenerating && message.question == null)
           _MiniAction(label: '再試行', svg: ArceSvg.retry, onTap: () => app.chat.regenerate()),
-        if (isLast && state.canContinue)
-          _MiniAction(label: '続行', svg: ArceSvg.chevronRight, onTap: () => app.chat.continueReply()),
       ]),
     );
   }
