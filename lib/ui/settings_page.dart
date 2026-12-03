@@ -182,13 +182,13 @@ class _SettingsPageState extends State<SettingsPage> {
               child: Column(
                 children: [
                   SettingRow(
-                    icon: ArceSvg.brainOutline,
+                    icon: ArceSvg.question,
                     title: '思考の表示',
                     subtitle: '生成中の状態と思考プロセスを表示します',
                     trailing: ArceSwitch(value: s.thinking, onChanged: (v) => set((x) => x.copyWith(thinking: v))),
                   ),
                   SettingRow(
-                    icon: ArceSvg.brainOutline,
+                    icon: ArceSvg.question,
                     title: '思考の内容を開いたまま表示',
                     subtitle: 'オフにすると、思考が終わったあとは折りたたみます（見出しをタップで開け閉めできます）',
                     trailing: ArceSwitch(value: s.thinkingExpanded, onChanged: (v) => set((x) => x.copyWith(thinkingExpanded: v))),
@@ -874,7 +874,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
               ),
               SettingRow(
-                icon: ArceSvg.brainOutline,
+                icon: ArceSvg.question,
                 title: 'AIによるエージェント選択',
                 subtitle: '判断に迷うときだけ読み込み済みモデルに選ばせます',
                 trailing: ArceSwitch(value: s.aiAgentSelection, onChanged: (v) => set((x) => x.copyWith(aiAgentSelection: v))),

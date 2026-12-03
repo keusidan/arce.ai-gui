@@ -45,8 +45,8 @@ class _ThinkingIconState extends State<ThinkingIcon> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final c = context.c;
     final size = widget.size;
-    final brain = ArceIcon(ArceSvg.brain, size: size * .72, color: c.accent);
-    // The two styles with dots are a group (the brain and its dots) that is as wide as it is, so
+    final logo = ArceIcon(ArceSvg.brand, size: size * .72, color: c.accent);
+    // The two styles with dots are a group (the logo and its dots) that is as wide as it is, so
     // it can sit in the middle of whatever holds it; the others are a square of [size].
     final grouped = widget.style == ThinkingStyle.basic || widget.style == ThinkingStyle.dots;
     return SizedBox(
@@ -64,12 +64,14 @@ class _ThinkingIconState extends State<ThinkingIcon> with SingleTickerProviderSt
                 width: size,
                 height: size,
                 fit: BoxFit.contain,
+                // the frames are drawn in one flat colour; only their shape and opacity are used
+                color: c.accent,
                 errorBuilder: (_, _, _) => ArceIcon(ArceSvg.brand, size: size * .72, color: c.accent),
               );
             case ThinkingStyle.basic:
-              // the dots to the right of the brain, level with its lower half
+              // the dots to the right of the logo, level with its lower half
               return Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                brain,
+                logo,
                 SizedBox(width: size * .16),
                 Padding(
                   padding: EdgeInsets.only(top: size * .3),
@@ -77,16 +79,16 @@ class _ThinkingIconState extends State<ThinkingIcon> with SingleTickerProviderSt
                 ),
               ]);
             case ThinkingStyle.dots:
-              // the dots under the brain, in the middle
+              // the dots under the logo, in the middle
               return Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-                brain,
+                logo,
                 const SizedBox(height: 3),
                 _Dots(t: t, color: c.faint, active: c.accent, size: 4),
               ]);
             case ThinkingStyle.ring:
               return CustomPaint(
                 painter: _RingPainter(turns: t, track: c.surface3, arc: c.accent),
-                child: Center(child: brain),
+                child: Center(child: logo),
               );
             case ThinkingStyle.pulse:
               final scale = .8 + .5 * t;
@@ -99,7 +101,7 @@ class _ThinkingIconState extends State<ThinkingIcon> with SingleTickerProviderSt
                     decoration: BoxDecoration(shape: BoxShape.circle, color: c.accent.withValues(alpha: .19 * (1 - t))),
                   ),
                 ),
-                brain,
+                logo,
               ]);
             case ThinkingStyle.rotation:
               return CustomPaint(painter: _SpinnerPainter(turns: t, color: c.accent, track: c.faint));

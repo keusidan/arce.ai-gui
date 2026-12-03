@@ -24,7 +24,7 @@ void main() {
     }
   });
 
-  testWidgets('the basic style is wider than its brain: the dots are inside the group', (tester) async {
+  testWidgets('the basic style is wider than its logo: the dots are inside the group', (tester) async {
     await show(tester, ThinkingStyle.basic);
     expect(tester.getSize(find.byType(ThinkingIcon)).width, greaterThan(25));
     await show(tester, ThinkingStyle.pulse);

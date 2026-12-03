@@ -637,7 +637,7 @@ class _ThinkingBlockState extends State<ThinkingBlock> {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               child: Row(children: [
-                ArceIcon(ArceSvg.brainLabel, size: 14, color: c.accent),
+                ArceIcon(ArceSvg.question, size: 14, color: c.accent),
                 const SizedBox(width: 6),
                 Expanded(child: Text(title, style: ts(context, 11, weight: FontWeight.w600, color: c.muted))),
                 Text('${text.length}文字', style: ts(context, 9.5, color: c.faint)),
