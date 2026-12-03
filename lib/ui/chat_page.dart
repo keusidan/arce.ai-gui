@@ -314,7 +314,7 @@ class _ChatPageState extends State<ChatPage> {
               Container(width: 1, height: 19, color: c.line),
               const SizedBox(width: 2),
               _ToolButton(
-                svg: ArceSvg.question,
+                svg: ArceSvg.thinking,
                 label: '思考',
                 on: settings.thinking,
                 tooltip: '思考の量・送り方・表示',
@@ -533,7 +533,7 @@ class _Welcome extends StatelessWidget {
             boxShadow: const [BoxShadow(color: Color(0x14192132), blurRadius: 30, offset: Offset(0, 10))],
           ),
           child: Stack(alignment: Alignment.center, children: [
-            ArceIcon(ArceSvg.question, size: 36, color: const Color(0xFF858C9C)),
+            ArceIcon(ArceSvg.brand, size: 36, color: c.accent),
             Positioned(right: 4, top: 6, child: Text('✦', style: ts(context, 13, weight: FontWeight.w800, color: c.accent))),
             Positioned(right: 13, top: 1, child: Text('✦', style: ts(context, 10, weight: FontWeight.w800, color: c.accent))),
           ]),

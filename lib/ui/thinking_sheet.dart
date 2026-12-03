@@ -73,7 +73,7 @@ class ThinkingSheet extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(18, 16, 18, sheetBottomPadding(context)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              ArceIcon(ArceSvg.question, size: 17, color: c.accent),
+              ArceIcon(ArceSvg.thinking, size: 17, color: c.accent),
               const SizedBox(width: 8),
               Expanded(child: Text('思考', style: ts(context, 14, weight: FontWeight.w700))),
             ]),
@@ -83,7 +83,7 @@ class ThinkingSheet extends StatelessWidget {
             if (cloud) ..._online(context, provider, model) else ..._local(context, s),
             const SizedBox(height: 6),
             SettingRow(
-              icon: ArceSvg.question,
+              icon: ArceSvg.thinking,
               title: '思考の内容を開いたまま表示',
               subtitle: '返信の上に、考えた内容を出します',
               last: true,
@@ -114,7 +114,7 @@ class ThinkingSheet extends StatelessWidget {
     final c = context.c;
     return [
       SettingRow(
-        icon: ArceSvg.question,
+        icon: ArceSvg.thinking,
         title: '思考する',
         subtitle: '速度⇔精度が左端に近いと、オンでも思考しません',
         trailing: ArceSwitch(value: s.thinking, onChanged: (v) => app.settings.update((x) => x.copyWith(thinking: v))),
@@ -177,7 +177,7 @@ class ThinkingSheet extends StatelessWidget {
         const SizedBox(height: 8),
         SoftButton(
           label: '「${formatLabel(suggestion)}」にする（この提供元・モデル名からの推測）',
-          svg: ArceSvg.question,
+          svg: ArceSvg.thinking,
           onTap: () => _save(provider, model, ThinkingRequest.withFormat(thinking, suggestion)),
         ),
         const SizedBox(height: 4),
