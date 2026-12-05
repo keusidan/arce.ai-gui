@@ -60,7 +60,7 @@ class McpSection extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'Streamable HTTP の入口を登録します（例：https://api.githubcopilot.com/mcp/）。'
-                  'トークンは端末の安全な領域に保存します。',
+                  'トークンは端末の安全な領域に保存します。OAuth に対応したサーバーは「ログイン」から、ブラウザで認可できます（トークンを手で作る必要はありません）。',
                   style: ts(context, 9, color: context.c.muted, height: 1.5),
                 ),
               ),
@@ -185,8 +185,40 @@ class _ServerRow extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: ts(context, 9, color: c.muted),
                 ),
-                if (app.settings.mcpTokenOf(server.id).isEmpty)
-                  Text('トークン未設定', style: ts(context, 9, color: c.amber)),
+                if (app.settings.mcpOauthOf(server.id) != null)
+                  Row(
+                    children: [
+                      Flexible(child: Text('OAuth でログイン済み', style: ts(context, 9, color: c.green))),
+                      const SizedBox(width: 8),
+                      SoftButton(
+                        label: 'ログアウト',
+                        height: 24,
+                        onTap: () async {
+                          await app.logoutMcp(server.id);
+                          app.showToast('ログアウトしました');
+                        },
+                      ),
+                    ],
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Row(
+                      children: [
+                        if (app.settings.mcpTokenOf(server.id).isEmpty)
+                          Flexible(child: Text('未ログイン', style: ts(context, 9, color: c.amber))),
+                        if (app.settings.mcpTokenOf(server.id).isEmpty) const SizedBox(width: 8),
+                        SoftButton(
+                          label: 'ログイン',
+                          height: 24,
+                          onTap: () async {
+                            app.showToast('ブラウザでログインしてください。終わるとここに戻ります');
+                            app.showToast(await app.loginMcp(server.id));
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

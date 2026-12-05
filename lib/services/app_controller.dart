@@ -5,6 +5,7 @@ import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsFlutterBinding;
@@ -38,6 +39,8 @@ import '../core/tool_runtime.dart';
 import '../core/weather.dart';
 import '../engine/demo_engine.dart';
 import '../mcp/mcp_client.dart';
+import '../mcp/mcp_oauth.dart';
+import '../mcp/oauth_redirect.dart';
 import '../mcp/http_request_tool.dart';
 import '../mcp/mcp_tools.dart';
 import '../mcp/phone_tool.dart' show PhoneSettings;
@@ -461,11 +464,55 @@ class AppController extends ChangeNotifier {
           McpClient(
             url: server.url.trim(),
             token: settings.mcpTokenOf(server.id),
+            // after a sign-in with OAuth, an access token that has ended is renewed by itself
+            onUnauthorized: settings.mcpOauthOf(server.id) == null ? null : () => refreshMcpOauth(server.id),
             timeout: Duration(seconds: settings.value.mcpTimeoutSeconds.clamp(5, 600)),
             maxResultChars: settings.value.mcpResultMaxChars,
           ),
         ),
   ];
+
+  final Map<String, Future<String?>> _oauthRefreshing = {};
+
+  /// Renews the access token of a server signed in with OAuth. Calls that meet a 401 together share one
+  /// request (a refresh token is often good for one use). Null when it cannot: the user signs in again.
+  Future<String?> refreshMcpOauth(String id) {
+    return _oauthRefreshing[id] ??= () async {
+      try {
+        final record = settings.mcpOauthOf(id);
+        if (record == null || !record.canRefresh) return null;
+        final fresh = await McpOAuth().refresh(record);
+        await settings.setMcpOauth(id, fresh);
+        return fresh.accessToken;
+      } on Object {
+        return null;
+      } finally {
+        unawaited(Future<void>.delayed(Duration.zero, () => _oauthRefreshing.remove(id)));
+      }
+    }();
+  }
+
+  /// Signs in to the server [id] with OAuth: the browser opens, the user agrees, and the tokens are kept. Returns
+  /// the sentence for the screen. [oauth] and [redirect] are for tests.
+  Future<String> loginMcp(String id, {McpOAuth? oauth, OAuthRedirect? redirect, Future<bool> Function(Uri url)? openBrowser}) async {
+    final server = settings.value.mcpServers.where((s) => s.id == id).firstOrNull;
+    if (server == null) return 'サーバーが見つかりません';
+    try {
+      final record = await (oauth ?? McpOAuth()).login(
+        mcpUrl: server.url.trim(),
+        redirect: redirect ?? platformRedirect(),
+        openBrowser: openBrowser ?? (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+      );
+      await settings.setMcpOauth(id, record);
+      return 'ログインしました';
+    } on OAuthException catch (e) {
+      return 'ログインできませんでした：$e';
+    } on Object catch (e) {
+      return 'ログインできませんでした：${ErrorRedactor.cut(ErrorRedactor.redact('$e'), 120)}';
+    }
+  }
+
+  Future<void> logoutMcp(String id) => settings.forgetMcpOauth(id);
 
   /// The GitHub token `ci_status` reads with: the one kept for the GitHub server, so the tool needs
   /// no key of its own (empty: the public API, which answers for a public repository).

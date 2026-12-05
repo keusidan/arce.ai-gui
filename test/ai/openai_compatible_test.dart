@@ -853,5 +853,65 @@ void main() {
       expect(retried[1]['role'], 'user');
       expect(retried[1]['content'], contains('<tool_response>'));
     });
+
+    test('TextEncodeInput（サーバのトークナイザが読めない）: ツール履歴を文章に、それでも駄目なら思考を除いて再送する', () async {
+      final bodies = <Map<String, Object?>>[];
+      final steps = <String>[];
+      var attempts = 0;
+      final client = MockClient.streaming((req, bodyStream) async {
+        bodies.add(jsonDecode(utf8.decode(await bodyStream.expand((b) => b).toList())) as Map<String, Object?>);
+        attempts++;
+        if (attempts <= 2) {
+          return http.StreamedResponse(
+            Stream.value(utf8.encode(jsonEncode({'error': {'message': 'TextEncodeInput must be Union[TextInputSequence, Tuple[InputSequence, InputSequence]]'}}))),
+            400,
+            request: req,
+          );
+        }
+        return http.StreamedResponse(
+          Stream.fromIterable([utf8.encode(textEvent('ok')), utf8.encode('data: [DONE]\n\n')]),
+          200,
+          headers: const {'content-type': 'text/event-stream'},
+          request: req,
+        );
+      });
+      final provider = OpenAiCompatibleProvider(
+        id: 't',
+        label: 't',
+        baseUrl: 'https://api.example/v1',
+        model: 'qwen',
+        onCompatFallback: steps.add,
+        client: client,
+      );
+      final deltas = await provider.stream(const AiRequest(messages: [
+        AiMessage(AiRole.user, text: 'q'),
+        AiMessage(AiRole.assistant, reasoning: 'thinking', toolCalls: [ToolCallDelta(id: 'c1', name: 'web_search', argumentsJson: '{}')]),
+        AiMessage(AiRole.tool, text: 'result', toolCallId: 'c1'),
+      ])).toList();
+      expect(deltas.whereType<TextDelta>().single.text, 'ok');
+      expect(bodies, hasLength(3));
+      final second = (bodies[1]['messages'] as List).cast<Map>();
+      expect(second.any((m) => m['role'] == 'tool'), isFalse);
+      expect(second.any((m) => m.containsKey('tool_calls')), isFalse);
+      final third = (bodies[2]['messages'] as List).cast<Map>();
+      expect(third.any((m) => m.containsKey('reasoning_content')), isFalse);
+      expect(steps, ['tool-history-as-text+without-reasoning']);
+    });
+
+    test('TextEncodeInput でも、直せる部分がなければ元のエラーを投げる', () async {
+      final client = MockClient.streaming((req, bodyStream) async {
+        await bodyStream.drain<void>();
+        return http.StreamedResponse(
+          Stream.value(utf8.encode('TextEncodeInput must be Union[TextInputSequence, Tuple[InputSequence, InputSequence]]')),
+          400,
+          request: req,
+        );
+      });
+      final provider = OpenAiCompatibleProvider(id: 't', label: 't', baseUrl: 'https://api.example/v1', model: 'qwen', client: client);
+      expect(
+        provider.stream(const AiRequest(messages: [AiMessage(AiRole.user, text: 'hi')])).toList(),
+        throwsA(isA<AiProviderException>().having((e) => e.statusCode, 'statusCode', 400)),
+      );
+    });
   });
 }

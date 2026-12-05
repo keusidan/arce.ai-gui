@@ -32,6 +32,7 @@ class OpenAiCompatibleProvider implements AiProvider {
     this.promptCache = false,
     this.promptCacheField = ProviderConfig.defaultPromptCacheField,
     this.onCacheRefused,
+    this.onCompatFallback,
     http.Client? client,
     this.timeout = const Duration(seconds: 120),
   }) : _client = client ?? http.Client();
@@ -70,6 +71,11 @@ class OpenAiCompatibleProvider implements AiProvider {
   /// Told once when the server refused the request because of the cache field and the request went
   /// through again without it. The app turns the provider's switch off then, and says why.
   final void Function(String reason)? onCacheRefused;
+
+  /// Told when a request that the server refused as unreadable (its tokenizer could not take the text)
+  /// went through again in a simpler form, and which form it was (tool history as text, or without the
+  /// earlier reasoning). It says which part of the conversation the server could not take.
+  final void Function(String step)? onCompatFallback;
 
   /// The server refused the cache field: it is left out from then on, for this provider object.
   bool _cacheRefused = false;
@@ -116,6 +122,8 @@ class OpenAiCompatibleProvider implements AiProvider {
     var withExtraContent = !_extraContentRefused;
     var strippedUnsignedTools = false;
     var strippedAllTools = false;
+    var strippedReasoning = false;
+    String? compatStep;
 
     http.StreamedResponse response;
     try {
@@ -173,6 +181,40 @@ class OpenAiCompatibleProvider implements AiProvider {
           effectiveRequest,
           _withoutToolCalls(effectiveRequest.messages, onlyUnsigned: false),
         );
+      } else if (isBadRequest &&
+          lower.contains('textencodeinput') &&
+          !strippedAllTools &&
+          _hasToolMessages(effectiveRequest.messages)) {
+        // The server's tokenizer could not take the text of the request (a Python tokenizers error). Step 1:
+        // the tool history (tool messages and tool calls) goes as plain text.
+        strippedAllTools = true;
+        compatStep = 'tool-history-as-text';
+        effectiveRequest = _copyWithMessages(
+          effectiveRequest,
+          _withoutToolCalls(effectiveRequest.messages, onlyUnsigned: false),
+        );
+      } else if (isBadRequest &&
+          lower.contains('textencodeinput') &&
+          !strippedReasoning &&
+          effectiveRequest.messages.any((m) => m.reasoning.trim().isNotEmpty)) {
+        // Step 2: the earlier reasoning is not sent back.
+        strippedReasoning = true;
+        compatStep = compatStep == null ? 'without-reasoning' : '$compatStep+without-reasoning';
+        effectiveRequest = _copyWithMessages(
+          effectiveRequest,
+          [
+            for (final m in effectiveRequest.messages)
+              m.reasoning.isEmpty
+                  ? m
+                  : AiMessage(
+                      m.role,
+                      text: m.text,
+                      toolCalls: m.toolCalls,
+                      toolCallId: m.toolCallId,
+                      images: m.images,
+                    ),
+          ],
+        );
       } else {
         throw AiProviderException(
           _failure(response.statusCode, text),
@@ -192,6 +234,8 @@ class OpenAiCompatibleProvider implements AiProvider {
         return;
       }
     }
+
+    if (compatStep != null) onCompatFallback?.call(compatStep);
 
     final calls = <int, _PartialCall>{};
     final slotOf = <int, int>{}; // the index a provider wrote -> the call it is for

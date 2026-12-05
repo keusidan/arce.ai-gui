@@ -28,6 +28,7 @@ dependencies:
   timezone: ^0.11.1
   url_launcher: ^6.3.3
   webview_all: 1.4.9
+  app_links: ^7.2.2
 
 dev_dependencies:
   flutter_test:

@@ -26,6 +26,9 @@ class McpServerConfig {
 
   String get tokenRef => 'mcp_token_$id';
 
+  /// Where the result of a sign-in with OAuth (tokens, client id) is kept in the secure storage.
+  String get oauthRef => 'mcp_oauth_$id';
+
   bool get isComplete =>
       id.trim().isNotEmpty &&
       url.trim().isNotEmpty &&

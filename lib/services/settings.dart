@@ -14,6 +14,7 @@ import '../core/protocol.dart' show ToolApproval;
 import '../core/search.dart';
 import '../core/shell_secrets.dart';
 import '../core/settings_spec.dart';
+import '../mcp/mcp_oauth.dart';
 import '../mcp/mcp_server.dart';
 import 'desktop_shell.dart';
 import 'kv_snapshots.dart';
@@ -1378,6 +1379,11 @@ class SettingsStore extends ChangeNotifier {
 
   final Map<String, String> _mcpTokens = {};
 
+  /// What a sign-in with OAuth left for a server (tokens, client id, token address); secure storage only.
+  final Map<String, OAuthRecord> _mcpOauth = {};
+
+  OAuthRecord? mcpOauthOf(String id) => _mcpOauth[id];
+
   final Map<String, String> _shellSecretValues = {};
 
   static String _shellSecretRef(String name) => 'shell_secret.$name';
@@ -1417,6 +1423,8 @@ class SettingsStore extends ChangeNotifier {
       for (final server in store._value.mcpServers) {
         store._mcpTokens[server.id] =
             await store._secure.read(key: server.tokenRef) ?? '';
+        final oauth = OAuthRecord.decode(await store._secure.read(key: server.oauthRef));
+        if (oauth != null) store._mcpOauth[server.id] = oauth;
       }
       for (final secret in store._value.shellSecrets) {
         if (secret.fromMcp) continue;
@@ -1437,6 +1445,7 @@ class SettingsStore extends ChangeNotifier {
       store._token = '';
       store._searchKeys.clear();
       store._mcpTokens.clear();
+      store._mcpOauth.clear();
       store._shellSecretValues.clear();
     }
     return store;
@@ -1504,14 +1513,34 @@ class SettingsStore extends ChangeNotifier {
     }
   }
 
+  /// Keeps the result of a sign-in with OAuth. The access token is also the server's token, so everything that
+  /// reads the token (the client, the shell's secrets) sees it without knowing where it came from.
+  Future<void> setMcpOauth(String id, OAuthRecord record) async {
+    _mcpOauth[id] = record;
+    await setMcpToken(id, record.accessToken);
+    try {
+      await _secure.write(key: McpServerConfig(id: id, name: '', url: '').oauthRef, value: record.encode());
+    } catch (_) {
+      // kept for this run only when the system keyring is missing
+    }
+  }
+
+  /// Signs out: the tokens of the sign-in go, the token typed by hand is not touched (there is none when
+  /// the sign-in replaced it).
+  Future<void> forgetMcpOauth(String id) async {
+    _mcpOauth.remove(id);
+    await forgetMcpToken(id);
+  }
+
   /// Removes the token of a server that was deleted.
   Future<void> forgetMcpToken(String id) async {
     _mcpTokens.remove(id);
+    _mcpOauth.remove(id);
     notifyListeners();
     try {
-      await _secure.delete(
-        key: McpServerConfig(id: id, name: '', url: '').tokenRef,
-      );
+      final stub = McpServerConfig(id: id, name: '', url: '');
+      await _secure.delete(key: stub.tokenRef);
+      await _secure.delete(key: stub.oauthRef);
     } catch (_) {
       // nothing was stored
     }

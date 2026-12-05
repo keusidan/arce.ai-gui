@@ -32,6 +32,7 @@ class McpClient {
   McpClient({
     required this.url,
     this.token = '',
+    this.onUnauthorized,
     this.clientName = 'ARCE.AI',
     this.clientVersion = '0.6.0',
     http.Client? client,
@@ -42,7 +43,11 @@ class McpClient {
   final String url;
 
   /// Sent as `Authorization: Bearer <token>` when it is not empty.
-  final String token;
+  String token;
+
+  /// Called when the server answers 401: it returns a new access token (a refresh after a sign-in with OAuth), or null
+  /// when there is none. The request is sent once more with it.
+  final Future<String?> Function()? onUnauthorized;
   final String clientName;
   final String clientVersion;
   final Duration timeout;
@@ -173,9 +178,21 @@ class McpClient {
   }
 
   Future<http.Response> _post(Object body) async {
-    final response = await _client
+    var response = await _client
         .post(Uri.parse(url), headers: headers, body: jsonEncode(body))
         .timeout(timeout);
+    if (response.statusCode == 401 && onUnauthorized != null) {
+      final fresh = await onUnauthorized!();
+      if (fresh != null && fresh.isNotEmpty) {
+        token = fresh;
+        response = await _client
+            .post(Uri.parse(url), headers: headers, body: jsonEncode(body))
+            .timeout(timeout);
+      }
+    }
+    if (response.statusCode == 401) {
+      throw McpException('サーバーが 401 を返しました。ログインが必要です（設定の MCP サーバーの「ログイン」、またはトークンの入力）');
+    }
     if (response.statusCode < 200 || response.statusCode > 299) {
       throw McpException('サーバーが ${response.statusCode} を返しました');
     }

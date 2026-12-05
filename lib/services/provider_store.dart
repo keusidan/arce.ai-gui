@@ -339,6 +339,15 @@ class ProviderStore extends ChangeNotifier {
       onNotice?.call('${config.label}: $reason');
     }
 
+    void handleCompatFallback(String step) {
+      final what = switch (step) {
+        'tool-history-as-text' => 'ツールの履歴を文章にして',
+        'without-reasoning' => '以前の思考を除いて',
+        _ => '以前の思考を除き、ツールの履歴を文章にして',
+      };
+      onNotice?.call('${config.label}: サーバーが会話の文章を読めなかったため、$what送り直しました（$step）');
+    }
+
     if (config.api == ProviderApi.responses) {
       return OpenAiResponsesProvider(
         id: config.id,
@@ -374,6 +383,7 @@ class ProviderStore extends ChangeNotifier {
       promptCacheField: config.promptCacheField,
       // the server refused the cache field: the switch goes off, and the user is told why
       onCacheRefused: handleCacheRefused,
+      onCompatFallback: handleCompatFallback,
       client: resolvedClient,
       timeout: effectiveTimeout,
     );
