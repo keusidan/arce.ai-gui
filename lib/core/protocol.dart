@@ -634,6 +634,24 @@ abstract final class Protocol {
     ),
   );
 
+  /// Signs in to an MCP server with OAuth: the browser opens on the user's screen, the user agrees there, and the
+  /// tokens stay on the device (the model never sees them). The user is asked first, every time.
+  static const mcpLoginName = 'mcp_login';
+
+  static ToolDefinition mcpLogin(String servers) => ToolDefinition(
+        name: mcpLoginName,
+        description: 'Open the sign-in (OAuth) of an MCP server on the user\'s screen. Use it when a tool of a server fails '
+            'with 401 / "ログインが必要です", or when a server\'s tools are missing because it needs a sign-in. The user is asked '
+            'first, the browser opens, and the user agrees there; you never see the tokens. After it says it signed in, '
+            'use the server\'s tools again. Servers: $servers.',
+        parameters: _objectSchema(
+          required: ['server'],
+          properties: {
+            'server': {'type': 'string', 'description': 'The id of the server (as listed above).'},
+          },
+        ),
+      );
+
   /// The tools that parse as an [McpCall]: the MCP servers' own, and the app's own two above.
   static bool isMcpLike(String name) =>
       name.startsWith('mcp_') || name == runCommandName || name == ciStatusName || name == shellSessionName || name == httpRequestName || name == showName || name == phoneName;
@@ -724,7 +742,7 @@ abstract final class ToolApproval {
   );
 
   /// Only an MCP tool can be remembered (`mcp_server__tool`): a command always asks when it asks.
-  static bool canRemember(String name) => name != Protocol.runCommandName && name.startsWith('mcp_');
+  static bool canRemember(String name) => name != Protocol.runCommandName && name != Protocol.mcpLoginName && name.startsWith('mcp_');
 
   /// A command is shown as it is (`$ command`), with where and for how long: the model's words
   /// about it are not what the user approves. Another tool is shown by its name (server and tool)
@@ -742,6 +760,9 @@ abstract final class ToolApproval {
       return 'このコマンドを実行します。$reason\n\$ $command\n場所: $cwd$limit$secrets$more';
     }
     if (call.name == Protocol.httpRequestName) return _httpRequestTitle(call, reason);
+    if (call.name == Protocol.mcpLoginName) {
+      return 'MCP サーバー「${call.arguments['server'] ?? ''}」のログイン画面を、ブラウザで開きます。$reason\nそこで許可すると、この端末にトークンを保存します（モデルにはトークンは見えません）。';
+    }
     if (call.name == Protocol.shellSessionName) {
       final names = ShellSecrets.names(call.arguments['secrets']) ?? const <String>[];
       final secrets = names.isEmpty ? '' : '\n秘密を渡します: ${names.join('、')}（このコマンドは、これらの値を読めます。送り先は制限できません）';

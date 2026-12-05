@@ -37,10 +37,62 @@ McpTool _tool(String name, String description) => McpTool(
       },
     );
 
-McpServerClient _server(String id, _FakeClient client, {String? name}) =>
+McpServerClient _server(String id, McpClient client, {String? name}) =>
     McpServerClient(McpServerConfig(id: id, name: name ?? id, url: 'https://fake.example/mcp'), client);
 
+
+/// A server that wants a sign-in until `signedIn` is true.
+class _LoginClient extends McpClient {
+  _LoginClient() : super(url: 'https://fake.example/mcp');
+  bool signedIn = false;
+
+  @override
+  Future<List<McpTool>> listTools() async {
+    if (!signedIn) throw McpUnauthorizedException();
+    return [_tool('read_thing', 'reads')];
+  }
+}
+
+void loginTests() {
+  test('mcp_login: offered with the servers that need a sign-in; always asks; runs the app\'s sign-in', () async {
+    final client = _LoginClient();
+    final asked = <String>[];
+    final tools = McpTools(
+      [_server('kaggle', client, name: 'Kaggle')],
+      login: (id) async {
+        asked.add(id);
+        client.signedIn = true;
+        return 'ログインしました';
+      },
+    );
+    final first = await tools.definitions();
+    final def = first.firstWhere((d) => d.name == Protocol.mcpLoginName);
+    expect(def.description, contains('kaggle (Kaggle, needs sign-in)'));
+    expect(first.any((d) => d.name.startsWith('mcp_kaggle__')), isFalse);
+    expect(tools.approvalRequired(Protocol.mcpLoginName, {'server': 'kaggle'}), isTrue);
+    expect(ToolApproval.canRemember(Protocol.mcpLoginName), isFalse);
+
+    final outcome = await tools.run(McpCall(Protocol.mcpLoginName, {'server': 'kaggle'}));
+    expect(asked, ['kaggle']);
+    expect(outcome.activity.failed, isFalse);
+    final second = await tools.definitions();
+    expect(second.any((d) => d.name == 'mcp_kaggle__read_thing'), isTrue);
+    expect(second.firstWhere((d) => d.name == Protocol.mcpLoginName).description, isNot(contains('needs sign-in')));
+  });
+
+  test('mcp_login: an unknown server, a failed sign-in, and no sign-in available', () async {
+    final tools = McpTools([_server('a', _LoginClient())], login: (id) async => 'ログインできませんでした：断られました');
+    expect((await tools.run(McpCall(Protocol.mcpLoginName, {'server': 'zzz'}))).activity.failed, isTrue);
+    final failed = await tools.run(McpCall(Protocol.mcpLoginName, {'server': 'a'}));
+    expect(failed.activity.failed, isTrue);
+    expect(failed.response, contains('did not finish'));
+    final without = McpTools([_server('a', _LoginClient())]);
+    expect((await without.definitions()).any((d) => d.name == Protocol.mcpLoginName), isFalse);
+  });
+}
+
 void main() {
+  loginTests();
   test('道具名はサーバー id と道具名に分けられる', () {
     final name = McpTools.toolName('github', 'create_issue');
     expect(name, 'mcp_github__create_issue');

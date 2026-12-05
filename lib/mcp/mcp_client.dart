@@ -23,6 +23,12 @@ class McpException implements Exception {
   String toString() => message;
 }
 
+/// The server answered 401: it wants a sign-in (and a renewal of the token, if there was one, did not help).
+class McpUnauthorizedException extends McpException {
+  McpUnauthorizedException()
+      : super('サーバーが 401 を返しました。ログインが必要です（mcp_login の道具、または設定の MCP サーバーの「ログイン」で始められます）');
+}
+
 /// A client for one MCP server over HTTP (the "Streamable HTTP" transport).
 ///
 /// Every step is one JSON-RPC 2.0 POST; the answer is either a JSON body or an SSE stream whose
@@ -191,7 +197,7 @@ class McpClient {
       }
     }
     if (response.statusCode == 401) {
-      throw McpException('サーバーが 401 を返しました。ログインが必要です（設定の MCP サーバーの「ログイン」、またはトークンの入力）');
+      throw McpUnauthorizedException();
     }
     if (response.statusCode < 200 || response.statusCode > 299) {
       throw McpException('サーバーが ${response.statusCode} を返しました');

@@ -129,6 +129,7 @@ class McpTools {
     this.phone = const PhoneSettings(),
     this.workspaceDirectory,
     this.showProbe,
+    this.login,
     DesktopShell? desktopShell,
   })  : _cache = cache ?? {},
         _environment = environment ?? shellEnvironment,
@@ -161,6 +162,13 @@ class McpTools {
   PhoneTool get _phone => PhoneTool(settings: phone, workspace: workspaceDirectory);
   final Directory? workspaceDirectory;
   final Future<bool> Function(int port)? showProbe;
+
+  /// Signs in to the server with this id (the app opens the browser); null where the app cannot: `mcp_login` is
+  /// not offered then.
+  final Future<String> Function(String serverId)? login;
+
+  /// The servers that answered 401 when their tools were asked for: the ones `mcp_login` is for.
+  final Set<String> _needLogin = {};
 
   ShowTool get _show => ShowTool(settings: show, workspace: workspaceDirectory, probe: showProbe);
 
@@ -252,6 +260,8 @@ class McpTools {
     if (name == Protocol.httpRequestName) return _http.needsApproval(arguments);
     // show only puts a card in the reply: the page opens when the user presses its button
     if (name == Protocol.showName) return false;
+    // a sign-in opens the browser on the user's screen: always asked
+    if (name == Protocol.mcpLoginName) return true;
     // phone reaches a phone the user connected; the user turned the tool on, so every action is shown for approval
     if (name == Protocol.phoneName) return phone.enabled;
     final parsed = parseName(name);
@@ -374,9 +384,10 @@ class McpTools {
       final tools = await server.client.listTools();
       _cache[key] = tools;
       return tools;
-    } on Object {
+    } on Object catch (e) {
       // an unreachable server yields no tools; the chat still works this turn
       _cache.remove(key);
+      if (e is McpUnauthorizedException) _needLogin.add(server.config.id);
       return null;
     }
   }
@@ -396,9 +407,17 @@ class McpTools {
       Protocol.ciStatus,
     ];
     final reachable = <(McpServerClient, List<McpTool>)>[];
+    _needLogin.clear();
     for (final server in _servers) {
       final tools = await _toolsOf(server);
       if (tools != null) reachable.add((server, tools));
+    }
+    if (login != null && _servers.isNotEmpty) {
+      final list = [
+        for (final server in _servers)
+          '${server.config.id} (${server.config.name}${_needLogin.contains(server.config.id) ? ', needs sign-in' : ''})',
+      ].join('; ');
+      out.add(Protocol.mcpLogin(list));
     }
     final total = TokenBudget.estimate(_definitionText([for (final (_, tools) in reachable) ...tools]));
     final lazy = onDemand && reachable.any((r) => r.$2.isNotEmpty) && (onDemandTokens <= 0 || total > onDemandTokens);
@@ -450,6 +469,37 @@ class McpTools {
     ];
   }
 
+  Future<ToolOutcome> _login(Map<String, Object?> arguments) async {
+    final wanted = '${arguments['server'] ?? ''}'.trim();
+    final signIn = login;
+    if (signIn == null) {
+      return const ToolOutcome('Signing in is not possible here.', ToolActivity('MCP', 'ログインできません', failed: true));
+    }
+    McpServerClient? server = _serverById(wanted);
+    if (server == null) {
+      for (final candidate in _servers) {
+        if (candidate.config.name.toLowerCase() == wanted.toLowerCase()) server = candidate;
+      }
+    }
+    if (server == null) {
+      return ToolOutcome(
+        'There is no MCP server "$wanted". Servers: ${[for (final s in _servers) s.config.id].join(', ')}.',
+        const ToolActivity('MCP', 'サーバーが見つかりません', failed: true),
+      );
+    }
+    final message = await signIn(server.config.id);
+    final ok = message == 'ログインしました';
+    // what the server offers is asked again now that there may be a token
+    _cache.remove(_cacheKey(server.config));
+    final name = server.config.name.isEmpty ? server.config.id : server.config.name;
+    return ToolOutcome(
+      ok
+          ? 'Signed in to ${server.config.id}. Its tools are available from the next step on: use them now.'
+          : 'The sign-in to ${server.config.id} did not finish: $message. Tell the user, and do not try again unless they ask.',
+      ToolActivity('MCP', ok ? '$name にログインしました' : '$name: $message', failed: !ok),
+    );
+  }
+
   /// Human-readable list for the settings screen, for one server.
   Future<String> describe(String id) async {
     final server = _serverById(id);
@@ -480,6 +530,7 @@ class McpTools {
     if (call.name == Protocol.httpRequestName) return _http.run(call.arguments);
     if (call.name == Protocol.showName) return _show.run(call.arguments);
     if (call.name == Protocol.phoneName) return _phone.run(call.arguments);
+    if (call.name == Protocol.mcpLoginName) return _login(call.arguments);
     if (call.name == Protocol.mcpFindName) return _find(call.arguments);
     if (call.name == Protocol.mcpDescribeName) return _describeTool(call.arguments);
     if (call.name == Protocol.mcpCallName) {

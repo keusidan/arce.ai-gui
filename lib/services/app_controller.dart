@@ -604,6 +604,7 @@ class AppController extends ChangeNotifier {
     show: ShowSettings(enabled: settings.value.showEnabled, maxChars: settings.value.showMaxChars),
     phone: PhoneSettings(enabled: settings.value.phoneEnabled, adb: settings.value.phoneAdb),
     workspaceDirectory: workspaceDirectory,
+    login: (id) => loginMcp(id),
     httpRequest: HttpRequestSettings(
       enabled: settings.value.httpRequestEnabled,
       confirm: settings.value.httpRequestConfirm,
