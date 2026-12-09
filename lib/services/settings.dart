@@ -364,7 +364,8 @@ class AppSettings {
   final int showMaxFileMb;
   final bool autoShowPages;
 
-  /// The tool `phone`, which lets the model operate a phone connected to the PC through adb (off by default).
+  /// The tool `phone`, which operates a phone connected to the PC through adb: offered or not,
+  /// and the adb program it runs.
   final bool phoneEnabled;
   final String phoneAdb;
 
@@ -1172,7 +1173,7 @@ class AppSettings {
       showMaxFileMb: whole('showMaxFileMb', d.showMaxFileMb).clamp(1, 500),
       autoShowPages: flag('autoShowPages', d.autoShowPages),
       phoneEnabled: flag('phoneEnabled', d.phoneEnabled),
-      phoneAdb: text('phoneAdb', d.phoneAdb),
+      phoneAdb: text('phoneAdb', d.phoneAdb).trim().isEmpty ? 'adb' : text('phoneAdb', d.phoneAdb).trim(),
       errorReportEnabled: flag('errorReportEnabled', d.errorReportEnabled),
       errorReportRepo: _movedRepo(text('errorReportRepo', d.errorReportRepo).trim()),
       errorReportMinHours: whole('errorReportMinHours', d.errorReportMinHours).clamp(1, 168),

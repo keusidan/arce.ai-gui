@@ -97,8 +97,6 @@ void main() {
       'searchEnabled',
       // the batch size is only for the chat to change; the screen has no row for it
       'batchSize',
-      // the adb program name is read by the phone tool; the screen has no row for it
-      'phoneAdb',
     };
 
     test('every setting the chat can change has a row, or is in the list of those that have none', () {

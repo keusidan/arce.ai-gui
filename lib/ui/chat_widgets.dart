@@ -364,6 +364,7 @@ class _CodeCardState extends State<CodeCard> {
     return switch (block.language.toLowerCase()) {
       'html' => HtmlSource(block.code),
       'svg' => SvgSource(block.code),
+      'mermaid' => HtmlSource(PageBlocks.pageOfMermaid(block.code), title: '図（Mermaid）'),
       PageBlocks.language => PageBlocks.decode(block.code),
       _ => null,
     };
