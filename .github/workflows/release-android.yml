@@ -245,7 +245,7 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "dist/$name"
           (cd dist && sha256sum "$name" > "$name.sha256")
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android
           path: dist/
@@ -276,7 +276,7 @@ jobs:
       - uses: actions/checkout@v7 # for the local actions below
 
       - name: Download the APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: android
           path: dist
@@ -332,7 +332,7 @@ jobs:
       - uses: actions/checkout@v7 # for the local action below
 
       - name: Download the APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: android
           path: dist
