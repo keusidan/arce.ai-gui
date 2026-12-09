@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 
 import '../core/attachments.dart';
 import '../core/chat_controller.dart';
+import '../core/generation.dart' show FinishReason;
 import '../services/app_controller.dart';
 import 'arce_text_field.dart';
 import 'app_scope.dart';
@@ -477,24 +478,21 @@ class _MessagesState extends State<_Messages> {
                           action: state.isGenerating
                               ? null
                               : state.canContinue && hasPartialProgress
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SoftButton(
-                                          label: '途中から続行',
-                                          onTap: app.chat.continueReply,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        SoftButton(
-                                          label: '最初から',
-                                          onTap: app.chat.regenerate,
-                                        ),
-                                      ],
-                                    )
+                                  ? _resumeActions(app)
                                   : SoftButton(
                                       label: '再試行',
                                       onTap: app.chat.regenerate,
                                     ),
+                        )
+                      // a reply the user stopped can be continued like one the connection cut
+                      else if (!state.isGenerating &&
+                          state.canContinue &&
+                          hasPartialProgress &&
+                          last.finish == FinishReason.cancelled)
+                        NoticeBanner(
+                          text: '返信を止めました',
+                          tone: BannerTone.info,
+                          action: _resumeActions(app),
                         ),
                     ]),
             ),
@@ -504,6 +502,16 @@ class _MessagesState extends State<_Messages> {
     );
   }
 }
+
+/// 途中から続行 and 最初から, for a reply that stopped before it was finished.
+Widget _resumeActions(AppController app) => Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    SoftButton(label: '途中から続行', onTap: app.chat.continueReply),
+    const SizedBox(width: 6),
+    SoftButton(label: '最初から', onTap: app.chat.regenerate),
+  ],
+);
 
 class _Welcome extends StatelessWidget {
   const _Welcome({required this.app, required this.onPrompt});

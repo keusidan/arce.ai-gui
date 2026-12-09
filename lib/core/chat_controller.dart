@@ -208,14 +208,15 @@ class ChatState {
       ? messages.last.tool
       : null;
 
-  /// The last reply stopped before it was finished and can be continued (spec: 続行).
+  /// The last reply stopped before it was finished and can be continued (spec: 続行): only when the
+  /// user stopped it or the connection failed. A reply cut by the token budget goes on by itself
+  /// (see [ChatController]), so it never waits here.
   bool get canContinue {
     if (isGenerating || messages.isEmpty) return false;
     final last = messages.last;
     return last.role == Role.assistant &&
         last.question == null &&
-        (last.finish == FinishReason.length ||
-            last.finish == FinishReason.cancelled ||
+        (last.finish == FinishReason.cancelled ||
             last.finish == FinishReason.error);
   }
 
@@ -1108,9 +1109,6 @@ class ChatController extends ChangeNotifier {
     // who answers, as the stage texts say it: "plan が考えています" (an English name is set apart by a space) or "モデルが…"
     final actor = canDelegate && agent.tools.contains(Protocol.delegate) ? 'plan ' : 'モデル';
     var emptyReplies = 0;
-    // how many times this reply went on by itself after running out of tokens (the 続行 the user
-    // would have had to press): bounded, so a model that is always cut off still ends
-    var lengthContinues = 0;
     // tool calls the model wrote that could not be used (a task with no instructions, a plan that
     // loops ...): the model is told why and writes it again, instead of the reply ending in an error
     var unusableCalls = 0;
@@ -1265,11 +1263,8 @@ class ChatController extends ChangeNotifier {
             return;
           }
           // a reply cut by the token budget is not finished: it goes on by itself, from its own
-          // text, instead of waiting for the user to press 続行. [retryLimit] times at most, so a
-          // model that is always cut off still ends (and can be continued by hand, as before).
-          if (result.reason == FinishReason.length &&
-              shown.trim().isNotEmpty &&
-              lengthContinues < config.retryLimit) {
+          // text, as many times as it takes (no bound: the user stops a model that never ends).
+          if (result.reason == FinishReason.length && shown.trim().isNotEmpty) {
             // a round cut off before it wrote anything new makes no progress: going on would only
             // repeat it, so the reply ends with the reason instead
             if (result.answer.trim().isEmpty) {
@@ -1279,7 +1274,6 @@ class ChatController extends ChangeNotifier {
               );
               return;
             }
-            lengthContinues++;
             // resume from this round's own text (the turn just added), like continueReply does
             _history.removeLast();
             roundPrefill = result.answer;
