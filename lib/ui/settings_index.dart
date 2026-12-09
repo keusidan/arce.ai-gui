@@ -168,6 +168,7 @@ final List<SettingsSearchEntry> settingsIndex = [
   _row(SettingsSection.limits, '送る画像の大きさ', subtitle: '画像に対応するモデルへ送る1枚の上限', keywords: ['image', '画像', 'mb', 'サイズ'], key: 'attachImageMb'),
   _row(SettingsSection.limits, '検索・天気のタイムアウト', subtitle: 'この秒数で通信をあきらめます', keywords: ['timeout', 'タイムアウト', '検索', '天気', 'http', '通信'], key: 'httpTimeoutSeconds'),
   _row(SettingsSection.limits, 'MCPサーバーのタイムアウト', subtitle: '道具の呼び出しを待つ時間', keywords: ['mcp', 'timeout', 'タイムアウト', '道具'], key: 'mcpTimeoutSeconds'),
+  _row(SettingsSection.limits, 'MCPサーバーの再接続までの時間', subtitle: 'つながらなかったサーバーを、この時間は試さずに進めます（0 秒は毎回試します）', keywords: ['mcp', 'retry', '再接続', '再試行', 'つながらない'], key: 'mcpRetrySeconds'),
   _row(SettingsSection.limits, 'MCP の結果の上限', subtitle: 'MCP の道具の結果を、モデルに渡す文字数（超えた分は省きます。画像などのファイルは、中身ではなく説明を渡します）', keywords: ['mcp', '結果', '文字数', '上限'], key: 'mcpResultMaxChars'),
   _row(SettingsSection.limits, 'flex のモデルの応答のタイムアウト', subtitle: 'service_tier を flex にしたモデル（安くて遅い処理）を待つ時間', keywords: ['flex', 'service_tier', 'timeout', 'タイムアウト'], key: 'flexTimeoutSeconds'),
   _row(SettingsSection.limits, 'オンラインモデルの応答のタイムアウト', subtitle: '最初の応答までに待つ時間', keywords: ['timeout', 'タイムアウト', 'オンライン', '応答', 'provider'], key: 'providerTimeoutSeconds'),

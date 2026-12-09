@@ -83,6 +83,10 @@ void main() {
     expect(AppSettings.fromJson(const AppSettings(mcpResultMaxChars: 9000).toJson()).mcpResultMaxChars, 9000);
     expect(AppSettings.fromJson({'mcpResultMaxChars': 3}).mcpResultMaxChars, 500, reason: 'kept inside its range');
     expect(AgentSettings.isEditable('mcpResultMaxChars'), isTrue);
+    expect(d.mcpRetrySeconds, 60);
+    expect(AppSettings.fromJson(const AppSettings(mcpRetrySeconds: 0).toJson()).mcpRetrySeconds, 0, reason: '0 asks every time');
+    expect(AppSettings.fromJson({'mcpRetrySeconds': 99999}).mcpRetrySeconds, 3600, reason: 'kept inside its range');
+    expect(AgentSettings.isEditable('mcpRetrySeconds'), isTrue);
     expect(d.errorReportEnabled, isTrue, reason: 'on, but nothing is sent without a token');
     expect(d.errorReportRepo, AppSettings.defaultRepo);
     expect((d.errorReportMinHours, d.errorReportMaxPerHour), (6, 5));

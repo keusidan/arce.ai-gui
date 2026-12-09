@@ -1039,6 +1039,8 @@ class _SettingsPageState extends State<SettingsPage> {
               (x, v) => x.copyWith(httpTimeoutSeconds: v), unit: ' 秒'),
           cycle(ArceSvg.bolt, 'MCPサーバーのタイムアウト', '道具の呼び出しを待つ時間', s.mcpTimeoutSeconds, const [20, 40, 60, 120],
               (x, v) => x.copyWith(mcpTimeoutSeconds: v), unit: ' 秒'),
+          cycle(ArceSvg.bolt, 'MCPサーバーの再接続までの時間', 'つながらなかったサーバーを、この時間は試さずに進めます（0 秒は毎回試します）', s.mcpRetrySeconds, const [0, 30, 60, 300],
+              (x, v) => x.copyWith(mcpRetrySeconds: v), unit: ' 秒'),
           cycle(ArceSvg.bolt, 'MCP の結果の上限', 'MCP の道具の結果を、モデルに渡す文字数（超えた分は省きます。画像などのファイルは、中身ではなく説明を渡します）', s.mcpResultMaxChars, const [5000, 15000, 30000, 100000],
               (x, v) => x.copyWith(mcpResultMaxChars: v), unit: ' 文字'),
           cycle(ArceSvg.cube, 'オンラインモデルの応答のタイムアウト', '最初の応答までに待つ時間', s.providerTimeoutSeconds, const [30, 60, 120, 300, 600],

@@ -457,22 +457,42 @@ class AppController extends ChangeNotifier {
   /// `tools/list` results, kept per server so a chat turn does not ask every server again.
   final Map<String, List<McpTool>> _mcpCache = {};
 
-  /// The enabled servers with an http(s) URL, built per use so a changed setting applies at once.
-  List<McpServerClient> _mcpServerClients() => [
-    for (final server in settings.value.mcpServers)
-      if (server.enabled &&
-          (server.url.trim().startsWith('http://') ||
-              server.url.trim().startsWith('https://')))
-        McpServerClient(
-          server,
-          McpClient(
-            url: server.url.trim(),
-            token: settings.mcpTokenOf(server.id),
-            timeout: Duration(seconds: settings.value.mcpTimeoutSeconds.clamp(5, 600)),
-            maxResultChars: settings.value.mcpResultMaxChars,
-          ),
-        ),
-  ];
+  /// When each server last failed to list its tools, so one that is down is left out for
+  /// `mcpRetrySeconds` instead of holding up every turn (see [McpTools.retryAfter]).
+  final Map<String, DateTime> _mcpFailedAt = {};
+
+  /// One client per server id, with what it was made from. A call reuses the client, so its
+  /// connection and the `initialize` it already did, instead of a new handshake every time.
+  final Map<String, ((String, String, int, int), McpClient)> _mcpClients = {};
+
+  /// The enabled servers with an http(s) URL. Read per use so a changed setting applies at once: a
+  /// server whose address, token, timeout or result limit changed gets a new client, and is asked
+  /// again at once even if it failed a moment ago.
+  List<McpServerClient> _mcpServerClients() {
+    final s = settings.value;
+    final out = <McpServerClient>[];
+    final current = <String>{};
+    for (final server in s.mcpServers) {
+      final url = server.url.trim();
+      if (!server.enabled || !(url.startsWith('http://') || url.startsWith('https://'))) continue;
+      final made = (url, settings.mcpTokenOf(server.id), s.mcpTimeoutSeconds.clamp(5, 600), s.mcpResultMaxChars);
+      final kept = _mcpClients[server.id];
+      final McpClient client;
+      if (kept != null && kept.$1 == made) {
+        client = kept.$2;
+      } else {
+        // the old client is not closed here: a call of a chat may still be using it, and closing
+        // would cut that call off. It is dropped, and its idle connection ends on its own.
+        client = McpClient(url: made.$1, token: made.$2, timeout: Duration(seconds: made.$3), maxResultChars: made.$4);
+        _mcpClients[server.id] = (made, client);
+        if (kept != null) _mcpFailedAt.removeWhere((key, _) => key.startsWith('${server.id}|'));
+      }
+      current.add(server.id);
+      out.add(McpServerClient(server, client));
+    }
+    _mcpClients.removeWhere((id, _) => !current.contains(id));
+    return out;
+  }
 
   /// The GitHub token `ci_status` reads with: the one kept for the GitHub server, so the tool needs
   /// no key of its own (empty: the public API, which answers for a public repository).
@@ -556,6 +576,8 @@ class AppController extends ChangeNotifier {
     desktopShell: desktopShell,
     _mcpServerClients(),
     cache: _mcpCache,
+    failedAt: _mcpFailedAt,
+    retryAfter: Duration(seconds: settings.value.mcpRetrySeconds.clamp(0, 3600)),
     ciToken: _ciToken,
     approved: settings.value.approvedTools.toSet(),
     shell: _shellSettings,
@@ -1783,6 +1805,9 @@ class AppController extends ChangeNotifier {
     providers.removeListener(_applyProvider);
     unawaited(preview.dispose());
     updates.dispose();
+    for (final (_, client) in _mcpClients.values) {
+      client.close();
+    }
     super.dispose();
   }
 }

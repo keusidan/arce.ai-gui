@@ -84,6 +84,7 @@ class AppSettings {
     this.searchResultCount = 5,
     this.httpTimeoutSeconds = 20,
     this.mcpTimeoutSeconds = 40,
+    this.mcpRetrySeconds = 60,
     this.mcpResultMaxChars = 30000,
     this.providerTimeoutSeconds = 120,
     this.flexTimeoutSeconds = 900,
@@ -301,6 +302,9 @@ class AppSettings {
 
   /// Seconds before a call to an MCP server gives up.
   final int mcpTimeoutSeconds;
+
+  /// Seconds a server that could not be reached is left out before it is asked again (0: every time).
+  final int mcpRetrySeconds;
 
   /// How many characters of an MCP tool's result go to the model; the rest is cut.
   final int mcpResultMaxChars;
@@ -655,6 +659,7 @@ class AppSettings {
     int? searchResultCount,
     int? httpTimeoutSeconds,
     int? mcpTimeoutSeconds,
+    int? mcpRetrySeconds,
     int? mcpResultMaxChars,
     int? providerTimeoutSeconds,
     int? flexTimeoutSeconds,
@@ -806,6 +811,7 @@ class AppSettings {
     searchResultCount: searchResultCount ?? this.searchResultCount,
     httpTimeoutSeconds: httpTimeoutSeconds ?? this.httpTimeoutSeconds,
     mcpTimeoutSeconds: mcpTimeoutSeconds ?? this.mcpTimeoutSeconds,
+    mcpRetrySeconds: mcpRetrySeconds ?? this.mcpRetrySeconds,
     mcpResultMaxChars: mcpResultMaxChars ?? this.mcpResultMaxChars,
     providerTimeoutSeconds: providerTimeoutSeconds ?? this.providerTimeoutSeconds,
     flexTimeoutSeconds: flexTimeoutSeconds ?? this.flexTimeoutSeconds,
@@ -959,6 +965,7 @@ class AppSettings {
     'searchResultCount': searchResultCount,
     'httpTimeoutSeconds': httpTimeoutSeconds,
     'mcpTimeoutSeconds': mcpTimeoutSeconds,
+    'mcpRetrySeconds': mcpRetrySeconds,
     'mcpResultMaxChars': mcpResultMaxChars,
     'providerTimeoutSeconds': providerTimeoutSeconds,
     'flexTimeoutSeconds': flexTimeoutSeconds,
@@ -1142,6 +1149,7 @@ class AppSettings {
       searchResultCount: whole('searchResultCount', d.searchResultCount),
       httpTimeoutSeconds: whole('httpTimeoutSeconds', d.httpTimeoutSeconds),
       mcpTimeoutSeconds: whole('mcpTimeoutSeconds', d.mcpTimeoutSeconds),
+      mcpRetrySeconds: whole('mcpRetrySeconds', d.mcpRetrySeconds).clamp(0, 3600),
       mcpResultMaxChars: whole('mcpResultMaxChars', d.mcpResultMaxChars).clamp(500, 1000000),
       providerTimeoutSeconds: whole('providerTimeoutSeconds', d.providerTimeoutSeconds),
       flexTimeoutSeconds: whole('flexTimeoutSeconds', d.flexTimeoutSeconds).clamp(60, 3600),
