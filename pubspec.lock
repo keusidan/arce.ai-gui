@@ -13,11 +13,11 @@ packages:
     dependency: "direct main"
     description:
       path: dart
-      ref: "1a2e5ee"
-      resolved-ref: "1a2e5ee22fc3a25adc0ad41c4dce09f0a3c42deb"
+      ref: "521e0ac"
+      resolved-ref: "521e0ac6b89fc9104b1da43312f389f43b3d172e"
       url: "https://github.com/keusidan/arce.ai-base.git"
     source: git
-    version: "0.2.0"
+    version: "0.2.1"
   archive:
     dependency: "direct main"
     description:
